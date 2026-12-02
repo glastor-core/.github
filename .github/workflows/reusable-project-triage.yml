@@ -24,7 +24,6 @@ on:
         required: false
 
 permissions:
-  contents: read
   issues: write
   pull-requests: write
   repository-projects: write
@@ -33,7 +32,6 @@ jobs:
   triage:
     name: "⚡ Triage to Public Roadmap"
     runs-on: ubuntu-latest
-    # Keep the public engineering roadmap focused on core development by excluding dependabot
     if: github.actor != 'dependabot[bot]'
     steps:
       - name: Apply Repository Tag
