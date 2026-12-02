@@ -1,4 +1,4 @@
-name: "Reusable Dependabot Auto-Merge"
+name: "Reusable Maintainer & Dependabot Auto-Merge"
 
 on:
   workflow_call:
@@ -8,10 +8,27 @@ permissions:
   pull-requests: write
 
 jobs:
-  dependabot:
-    name: "🤖 Dependabot Auto-Merge"
+  maintainer-automerge:
+    name: "⚡ Auto-Approve & Merge (@glastor-dev)"
     runs-on: ubuntu-latest
-    if: github.actor == 'dependabot[bot]'
+    # Only auto-approve/merge PRs authored by @glastor-dev from the same repository (never forks/external contributors)
+    if: >-
+      (github.event_name == 'pull_request' || github.event_name == 'pull_request_target')
+      && github.event.pull_request.user.login == 'glastor-dev'
+      && github.event.pull_request.head.repo.full_name == github.repository
+    steps:
+      - name: Approve and enable auto-merge
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr review --approve "$PR_URL" || true
+          gh pr merge --auto --squash "$PR_URL"
+
+  dependabot-automerge:
+    name: "🤖 Dependabot Auto-Merge (Non-Major)"
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
     steps:
       - name: Dependabot metadata
         id: metadata
@@ -19,9 +36,11 @@ jobs:
         with:
           github-token: "${{ secrets.GITHUB_TOKEN }}"
 
-      - name: Enable auto-merge for non-breaking updates
+      - name: Approve and enable auto-merge for non-breaking updates
         if: steps.metadata.outputs.update-type != 'version-update:semver-major'
-        run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr review --approve "$PR_URL" || true
+          gh pr merge --auto --squash "$PR_URL"
