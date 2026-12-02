@@ -1,0 +1,68 @@
+name: "Reusable Rust Release (Crates.io & Homebrew Sync)"
+
+on:
+  workflow_call:
+    inputs:
+      package:
+        description: "Optional Cargo package name (for workspaces)"
+        required: false
+        type: string
+        default: ""
+      formula:
+        description: "Optional Homebrew formula name in glastor-core/homebrew-tap (e.g. specter, veil, byte-gauge)"
+        required: false
+        type: string
+        default: ""
+      version:
+        description: "Release version without leading v (e.g. 1.0.2)"
+        required: true
+        type: string
+    secrets:
+      CARGO_REGISTRY_TOKEN:
+        description: "crates.io API token for cargo publish"
+        required: true
+      HOMEBREW_TAP_TOKEN:
+        description: "Optional PAT with workflow scope to trigger glastor-core/homebrew-tap update-formula.yml"
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish-crate:
+    name: "📦 Publish to crates.io"
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v7
+
+      - name: Install Stable Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo Dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Publish Crate
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          PKG_NAME: ${{ inputs.package }}
+        run: |
+          if [ -n "$PKG_NAME" ]; then
+            cargo publish -p "$PKG_NAME" --locked
+          else
+            cargo publish --locked
+          fi
+
+  sync-homebrew:
+    name: "🍺 Sync Homebrew Tap Formula"
+    needs: publish-crate
+    if: ${{ inputs.formula != '' && secrets.HOMEBREW_TAP_TOKEN != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch glastor-core/homebrew-tap update-formula.yml
+        env:
+          GH_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          FORMULA: ${{ inputs.formula }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh workflow run update-formula.yml             -R glastor-core/homebrew-tap             -f formula="$FORMULA"             -f version="$VERSION"
