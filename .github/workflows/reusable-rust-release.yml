@@ -56,7 +56,7 @@ jobs:
   sync-homebrew:
     name: "🍺 Sync Homebrew Tap Formula"
     needs: publish-crate
-    if: ${{ inputs.formula != '' && secrets.HOMEBREW_TAP_TOKEN != '' }}
+    if: ${{ inputs.formula != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Dispatch glastor-core/homebrew-tap update-formula.yml
@@ -65,4 +65,8 @@ jobs:
           FORMULA: ${{ inputs.formula }}
           VERSION: ${{ inputs.version }}
         run: |
-          gh workflow run update-formula.yml             -R glastor-core/homebrew-tap             -f formula="$FORMULA"             -f version="$VERSION"
+          if [ -z "$GH_TOKEN" ]; then
+            echo "HOMEBREW_TAP_TOKEN not provided; skipping Homebrew tap dispatch."
+            exit 0
+          fi
+          gh workflow run update-formula.yml -R glastor-core/homebrew-tap -f formula="$FORMULA" -f version="$VERSION"
